@@ -13,4 +13,5 @@ COPY api/ ./api/
 USER app
 
 EXPOSE 8000
-CMD ["python", "-m", "uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Indicamos el prefijo público para que la documentación y las redirecciones incluyan /api.
+CMD ["python", "-m", "uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000", "--root-path", "/api"]

@@ -8,13 +8,13 @@ Se ha copiado desde [`web/` de gcp-infra-foundation](https://github.com/danielma
 
 ## Probar en local
 
-Arranca la web, la API y PostgreSQL con Docker Compose como se explica en «Arrancar la aplicación». Si es la primera vez, aplica después el SQL de «Preparar los workspaces». La web queda disponible en el puerto `8080` y la API en el `8000`.
+Arranca la web, la API y PostgreSQL con Docker Compose como se explica en «Arrancar la aplicación». Si es la primera vez, aplica después el SQL de «Preparar los workspaces». La portada y las peticiones a la API comparten el puerto `8080`.
 
-Abre [la portada](http://127.0.0.1:8080/). Al cargar, `workspaces.js` consulta `GET /workspaces` y muestra las tarjetas con los nombres de PostgreSQL. La página distingue entre carga, lista vacía y error de conexión.
+Abre [la portada](http://127.0.0.1:8080/). Al cargar, `workspaces.js` consulta `GET /api/workspaces` y muestra las tarjetas con los nombres de PostgreSQL. La página distingue entre carga, lista vacía y error de conexión.
 
 Los ids `1`, `2` y `3` del SQL inicial conservan sus enlaces a Japan, Recetas y Personal Library. Los enlaces dependen del identificador, por lo que renombrar un espacio mantiene su página. Los demás espacios muestran «Contenido pendiente», sin enlace, hasta que tengan una página propia.
 
-La dirección `http://127.0.0.1:8000/workspaces` de `workspaces.js` corresponde a esta etapa de desarrollo local. La API permite consultar, crear, renombrar y eliminar espacios desde `http://127.0.0.1:8080` y `http://localhost:8080` mediante CORS, porque el navegador considera distintos los orígenes con puertos diferentes. La conexión en un entorno remoto se preparará junto con el despliegue.
+La web utiliza la ruta relativa `/api/workspaces`. El navegador envía las peticiones al mismo origen que sirve la portada y Nginx las dirige al servicio `api:8000`, retirando el prefijo `/api/`. Por ejemplo, `/api/workspaces` llega a FastAPI como `/workspaces`. Al compartir origen, la web ya no necesita CORS ni una dirección de API fija en JavaScript.
 
 Para comprobar el recorrido completo:
 
@@ -26,27 +26,26 @@ Para comprobar el recorrido completo:
 6. Vuelve a pulsar «Eliminar» y confirma el borrado: debe desaparecer la tarjeta y mostrarse «Espacio eliminado». Recarga para comprobar que no vuelve a aparecer.
 7. Mantén la web arrancada, detén la API con `docker compose stop api` e intenta crear un espacio: debe aparecer el error de creación y conservarse el nombre escrito. Vuelve a arrancarla con `docker compose start api` para reintentar. Comprueba también el renombrado con otro espacio de prueba: si falla, el formulario debe conservar lo escrito y permitir otro intento. Para probar el borrado, confirma la eliminación de ese espacio con la API detenida: la tarjeta debe mantenerse y mostrar un error; al recuperar la API, debe permitir reintentar.
 
-El formulario envía el nombre como JSON mediante `POST /workspaces`. Rechaza nombres vacíos o con solo espacios antes de enviarlos; la API mantiene su validación. Mientras se carga el listado o se guarda un espacio, el botón queda deshabilitado para evitar peticiones repetidas. Si la creación falla, el campo conserva el nombre para poder reintentar.
+El formulario envía el nombre como JSON mediante `POST /api/workspaces`. Rechaza nombres vacíos o con solo espacios antes de enviarlos; la API mantiene su validación. Mientras se carga el listado o se guarda un espacio, el botón queda deshabilitado para evitar peticiones repetidas. Si la creación falla, el campo conserva el nombre para poder reintentar.
 
-Cada tarjeta permite editar su nombre con `PATCH /workspaces/{workspace_id}`. El formulario utiliza la misma validación de nombres que la creación y bloquea los controles mientras guarda para evitar que se solape con la creación o el borrado. Al terminar, actualiza esa tarjeta con el nombre confirmado por la API, manteniendo su identificador y su enlace. Cancelar vuelve a la tarjeta sin enviar cambios; al abrir de nuevo el formulario se recupera el nombre guardado. Los controles están fuera del enlace para que editar no abra la página del espacio.
+Cada tarjeta permite editar su nombre con `PATCH /api/workspaces/{workspace_id}`. El formulario utiliza la misma validación de nombres que la creación y bloquea los controles mientras guarda para evitar que se solape con la creación o el borrado. Al terminar, actualiza esa tarjeta con el nombre confirmado por la API, manteniendo su identificador y su enlace. Cancelar vuelve a la tarjeta sin enviar cambios; al abrir de nuevo el formulario se recupera el nombre guardado. Los controles están fuera del enlace para que editar no abra la página del espacio.
 
-«Eliminar» abre una confirmación dentro de la página con el nombre guardado. «Cancelar» o la tecla `Esc` la cierran sin borrar. «Eliminar espacio» confirma la operación y envía `DELETE /workspaces/{workspace_id}`. El borrado elimina el registro de PostgreSQL y no se puede deshacer. La tarjeta se retira solo cuando la API responde con HTTP `204`; si falla, sigue visible y permite volver a intentarlo. Mientras se elimina, los controles quedan deshabilitados. Al borrar el último espacio, se muestra el aviso de lista vacía.
+«Eliminar» abre una confirmación dentro de la página con el nombre guardado. «Cancelar» o la tecla `Esc` la cierran sin borrar. «Eliminar espacio» confirma la operación y envía `DELETE /api/workspaces/{workspace_id}`. El borrado elimina el registro de PostgreSQL y no se puede deshacer. La tarjeta se retira solo cuando la API responde con HTTP `204`; si falla, sigue visible y permite volver a intentarlo. Mientras se elimina, los controles quedan deshabilitados. Al borrar el último espacio, se muestra el aviso de lista vacía.
 
 ## Probar con Docker
 
-Compose construye y arranca la web con Nginx. El navegador sigue consultando la API en `127.0.0.1:8000`; el servicio `web` sirve HTML, CSS y JavaScript en `127.0.0.1:8080`. Para consultar sus mensajes, usa `docker compose logs web`.
+Compose construye la imagen web con el `Dockerfile` y copia `nginx.conf` a la configuración de Nginx. Esta configuración sirve los archivos estáticos y envía `/api/` a FastAPI a través de la red de Compose. La imagen necesita esa red y el servicio `api` para arrancar; el recorrido de prueba utiliza el Compose completo.
 
-Comprueba la portada, `/japan/`, `/recetas/` y `/personal-library/`, junto con sus enlaces y estilos. Si cambias los archivos de la web, repite `docker compose up -d --build --wait` para incorporarlos a la imagen.
+Comprueba la portada, `/japan/`, `/recetas/` y `/personal-library/`, junto con sus enlaces y estilos. Si cambias los archivos de la web o `nginx.conf`, repite `docker compose up -d --build --wait` para incorporarlos a la imagen.
 
-Si quieres probar la imagen web por separado, detén antes el servicio `web` para liberar el puerto `8080`:
+Si Nginx no puede conectar con la API, limita ese intento a tres segundos y devuelve un error `502` o `504`. La portada sigue disponible y muestra los mensajes de error que ya utiliza para las operaciones fallidas.
+
+Para validar la configuración y consultar los mensajes de Nginx:
 
 ```bash
-docker compose stop web
-docker build --platform linux/amd64 -t workspace-platform-app:local .
-docker run --rm --platform linux/amd64 -p 127.0.0.1:8080:80 workspace-platform-app:local
+docker compose exec web nginx -t
+docker compose logs web
 ```
-
-Para detener esta ejecución manual, pulsa `Ctrl+C`. Vuelve al arranque conjunto con `docker compose up -d --build --wait`.
 
 Usa la barra final en las rutas de los espacios, o abre su `index.html`: con un puerto local como `8080`, la redirección actual de Nginx para las rutas sin barra apunta al puerto `80`. Los enlaces de la aplicación ya abren los archivos `index.html`.
 
@@ -72,13 +71,13 @@ docker compose ps
 docker compose exec db psql -U workspace -d workspace -c "SELECT current_database();"
 ```
 
-Compose espera a que PostgreSQL esté preparado antes de iniciar la API y a que la API esté preparada antes de iniciar la web. El health check de la API consulta `/health/db` y el de la web comprueba que Nginx sirve la portada. Así, `--wait` termina cuando los tres servicios están listos. No necesita que la tabla `workspaces` exista todavía.
+Compose espera a que PostgreSQL esté preparado antes de iniciar la API y a que la API esté preparada antes de iniciar la web. El health check de la API consulta `/health/db` y el de la web comprueba que Nginx sirve la portada. Así, `--wait` termina cuando los tres servicios están listos. Cuando Compose actualiza o reinicia la API, también reinicia la web para que Nginx vuelva a resolver la dirección del servicio. Estas comprobaciones no necesitan que la tabla `workspaces` exista todavía.
 
 Dentro de la red de Compose, la API conecta con `db:5432`. Compose define esa `DATABASE_URL` y pasa la contraseña de `.env` al arrancar. La dirección `127.0.0.1` de `.env.example` se conserva para ejecutar Uvicorn fuera de Docker.
 
 `Dockerfile.api.dockerignore` limita la construcción a `requirements.txt` y los archivos Python de `api/`; la contraseña y el entorno virtual no se incluyen en la imagen. La API se ejecuta con un usuario sin permisos de administrador. Si cambias su código o sus dependencias, repite `docker compose up -d --build --wait` para reconstruirla. Para consultar sus mensajes de arranque o errores, usa `docker compose logs api`.
 
-La web escucha en `127.0.0.1:8080`, la API en `127.0.0.1:8000` y la base de datos en `127.0.0.1:5432`. La base y el usuario se llaman `workspace`; la contraseña se toma de `POSTGRES_PASSWORD` en `.env`. Esta configuración es solo para desarrollo local.
+La entrada de la aplicación es `127.0.0.1:8080`. Conservamos el acceso directo a la API en `127.0.0.1:8000` y a PostgreSQL en `127.0.0.1:5432` para las pruebas locales. La base y el usuario se llaman `workspace`; la contraseña se toma de `POSTGRES_PASSWORD` en `.env`. Esta configuración es solo para desarrollo local.
 
 PostgreSQL establece la contraseña al inicializar un volumen vacío. Si la base de datos ya tiene datos, cambiar `.env` no cambia la contraseña del usuario existente.
 
@@ -108,35 +107,37 @@ La dirección de conexión se configura con `DATABASE_URL` y la contraseña se t
 
 Los endpoints comparten la función `database_connection`, que lee la configuración y gestiona una conexión por operación. Al terminar, confirma los cambios si todo ha ido bien o los revierte si la operación falla, y cierra la conexión.
 
-Con ambos servicios arrancados, comprueba la conexión:
+Los ejemplos siguientes pasan por Nginx en el puerto `8080`. FastAPI mantiene las rutas internas sin `/api`; `--root-path /api` en Uvicorn informa del prefijo público para que [la documentación de la API](http://127.0.0.1:8080/api/docs) genere sus direcciones correctamente.
+
+Con la aplicación arrancada, comprueba la conexión:
 
 ```bash
-curl -i http://127.0.0.1:8000/health/db
+curl -i http://127.0.0.1:8080/api/health/db
 ```
 
 Si puede consultar PostgreSQL, responde con HTTP `200` y `{"status":"ok"}`. Si falta configuración o la conexión falla, responde con HTTP `503` y `{"detail":"Base de datos no disponible"}`, sin mostrar credenciales ni detalles internos.
 
-`GET /health` comprueba que la API responde y funciona aunque PostgreSQL esté detenido.
+`GET /api/health` comprueba que la API responde y funciona aunque PostgreSQL esté detenido.
 
 Para consultar los espacios guardados en la tabla:
 
 ```bash
-curl -i http://127.0.0.1:8000/workspaces
+curl -i http://127.0.0.1:8080/api/workspaces
 ```
 
-`GET /workspaces` devuelve los campos `id` y `name`, ordenados por identificador. Si la tabla está vacía, devuelve `[]`. Si falta configuración o falla la consulta, responde con HTTP `503` y `{"detail":"No se han podido consultar los espacios"}`.
+`GET /api/workspaces` devuelve los campos `id` y `name`, ordenados por identificador. Si la tabla está vacía, devuelve `[]`. Si falta configuración o falla la consulta, responde con HTTP `503` y `{"detail":"No se han podido consultar los espacios"}`.
 
 ### Crear un workspace
 
 Con la tabla preparada y la API en marcha, envía el nombre del nuevo espacio:
 
 ```bash
-curl -i -X POST http://127.0.0.1:8000/workspaces \
+curl -i -X POST http://127.0.0.1:8080/api/workspaces \
   -H 'Content-Type: application/json' \
   --data '{"name":"Fotografía"}'
 ```
 
-`POST /workspaces` guarda el espacio y responde con HTTP `201`, el identificador generado por PostgreSQL y el nombre guardado. Cada petición válida crea un registro nuevo.
+`POST /api/workspaces` guarda el espacio y responde con HTTP `201`, el identificador generado por PostgreSQL y el nombre guardado. Cada petición válida crea un registro nuevo.
 
 El nombre es obligatorio y debe ser texto. Se eliminan los espacios de los extremos antes de comprobar que tenga contenido. Si falta, está vacío o contiene solo espacios, la API responde con HTTP `422` sin crear el registro.
 
@@ -145,33 +146,33 @@ El nombre se envía como parámetro de la consulta SQL para mantener los datos s
 Para comprobar que se ha guardado, vuelve a consultar:
 
 ```bash
-curl -i http://127.0.0.1:8000/workspaces
+curl -i http://127.0.0.1:8080/api/workspaces
 ```
 
 ### Renombrar un workspace
 
-Consulta `GET /workspaces` y elige el identificador del espacio que quieres renombrar. Sustituye el `4` de este ejemplo por ese identificador:
+Consulta `GET /api/workspaces` y elige el identificador del espacio que quieres renombrar. Sustituye el `4` de este ejemplo por ese identificador:
 
 ```bash
-curl -i -X PATCH http://127.0.0.1:8000/workspaces/4 \
+curl -i -X PATCH http://127.0.0.1:8080/api/workspaces/4 \
   -H 'Content-Type: application/json' \
   --data '{"name":"Fotografía de viajes"}'
 ```
 
-`PATCH /workspaces/{workspace_id}` modifica el nombre y responde con HTTP `200`, el mismo identificador y el nombre guardado. La actualización se filtra por id y utiliza parámetros SQL.
+`PATCH /api/workspaces/{workspace_id}` modifica el nombre y responde con HTTP `200`, el mismo identificador y el nombre guardado. La actualización se filtra por id y utiliza parámetros SQL.
 
 El nombre sigue las mismas reglas que al crear un espacio: es obligatorio, se recortan los extremos y debe tener contenido. Un nombre inválido o un identificador que no se pueda interpretar como entero devuelve HTTP `422`.
 
 Si el identificador no existe, responde con HTTP `404` y `{"detail":"Espacio no encontrado"}`. Si falta configuración o falla la operación en PostgreSQL, responde con HTTP `503` y `{"detail":"No se ha podido renombrar el espacio"}`.
 
-Vuelve a consultar `GET /workspaces` para comprobar el cambio. La operación conserva el identificador y la cantidad de espacios.
+Vuelve a consultar `GET /api/workspaces` para comprobar el cambio. La operación conserva el identificador y la cantidad de espacios.
 
 ### Eliminar un workspace
 
 Crea un espacio de prueba para comprobar el borrado:
 
 ```bash
-curl -i -X POST http://127.0.0.1:8000/workspaces \
+curl -i -X POST http://127.0.0.1:8080/api/workspaces \
   -H 'Content-Type: application/json' \
   --data '{"name":"Prueba de borrado"}'
 ```
@@ -179,12 +180,12 @@ curl -i -X POST http://127.0.0.1:8000/workspaces \
 Usa el identificador que devuelve la creación. Sustituye el `5` de este ejemplo por ese identificador:
 
 ```bash
-curl -i -X DELETE http://127.0.0.1:8000/workspaces/5
+curl -i -X DELETE http://127.0.0.1:8080/api/workspaces/5
 ```
 
-`DELETE /workspaces/{workspace_id}` elimina el registro de PostgreSQL y responde con HTTP `204`, sin cuerpo, después de confirmar la transacción. La consulta se filtra por id y utiliza un parámetro SQL.
+`DELETE /api/workspaces/{workspace_id}` elimina el registro de PostgreSQL y responde con HTTP `204`, sin cuerpo, después de confirmar la transacción. La consulta se filtra por id y utiliza un parámetro SQL.
 
-Vuelve a consultar `GET /workspaces` para comprobar que el espacio de prueba ya no aparece y que los demás se conservan. Si repites el borrado del mismo identificador, devuelve HTTP `404` con `{"detail":"Espacio no encontrado"}` porque el registro ya no existe.
+Vuelve a consultar `GET /api/workspaces` para comprobar que el espacio de prueba ya no aparece y que los demás se conservan. Si repites el borrado del mismo identificador, devuelve HTTP `404` con `{"detail":"Espacio no encontrado"}` porque el registro ya no existe.
 
 Un identificador que no se pueda interpretar como entero devuelve HTTP `422`. Si falta configuración o falla la operación en PostgreSQL, responde con HTTP `503` y `{"detail":"No se ha podido eliminar el espacio"}`.
 
@@ -192,7 +193,7 @@ Para detener solo la API, usa `docker compose stop api`; para volver a arrancarl
 
 ### Ejecutar la API sin Docker
 
-Si prefieres trabajar con recarga automática mientras editas Python, puedes ejecutar Uvicorn en tu entorno virtual. Detén primero la API de Compose para liberar el puerto y mantén PostgreSQL arrancado:
+Para probar la API directamente con recarga automática mientras editas Python, puedes ejecutar Uvicorn en tu entorno virtual. Este modo sirve para las consultas directas al puerto `8000`; la web de Compose sigue conectando al contenedor `api`. Detén primero la API de Compose para liberar el puerto y mantén PostgreSQL arrancado:
 
 ```bash
 docker compose stop api
@@ -204,3 +205,5 @@ python -m uvicorn api.main:app --env-file .env --host 127.0.0.1 --port 8000 --re
 ```
 
 En este caso, Uvicorn carga `.env`: `DATABASE_URL` debe apuntar a `postgresql://workspace@127.0.0.1:5432/workspace`, como en `.env.example`. Conserva la contraseña de tu base de datos. Para detener este proceso, pulsa `Ctrl+C`.
+
+Para comprobar este proceso local, usa `curl -i http://127.0.0.1:8000/health/db`. Para volver al recorrido de la web, detén Uvicorn y ejecuta `docker compose up -d --build --wait`.

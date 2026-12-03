@@ -2,6 +2,7 @@
 **
 !Dockerfile
 !.dockerignore
+!nginx.conf
 !index.html
 !styles.css
 !workspaces.js
