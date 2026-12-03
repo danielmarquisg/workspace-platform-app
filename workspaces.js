@@ -26,12 +26,16 @@ async function loadWorkspaces() {
       // Elegimos por id para conservar el enlace cuando cambie el nombre.
       let template = document.getElementById("workspace-" + workspace.id);
 
-      // Los espacios nuevos usan la tarjeta de «Contenido pendiente».
+      // Los espacios nuevos comparten una página de detalle.
       if (!template) {
         template = document.getElementById("workspace-card");
       }
 
       const card = template.content.cloneNode(true);
+
+      if (template.id === "workspace-card") {
+        card.querySelector("a").href = "workspace.html?id=" + workspace.id;
+      }
 
       // Mostramos el nombre como texto para evitar que se interprete como HTML.
       card.querySelector("h3").textContent = workspace.name;
