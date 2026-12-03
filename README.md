@@ -127,6 +127,20 @@ curl -i http://127.0.0.1:8080/api/workspaces
 
 `GET /api/workspaces` devuelve los campos `id` y `name`, ordenados por identificador. Si la tabla está vacía, devuelve `[]`. Si falta configuración o falla la consulta, responde con HTTP `503` y `{"detail":"No se han podido consultar los espacios"}`.
 
+### Consultar un workspace
+
+Permite recuperar un espacio concreto sin descargar el listado completo. Elige un identificador de `GET /api/workspaces` y sustituye el `1` del ejemplo:
+
+```bash
+curl -i http://127.0.0.1:8080/api/workspaces/1
+```
+
+`GET /api/workspaces/{workspace_id}` devuelve HTTP `200` con un objeto que contiene `id` y `name`. La consulta se filtra por identificador y utiliza un parámetro SQL.
+
+Si el espacio no existe, responde con HTTP `404` y `{"detail":"Espacio no encontrado"}`. Un identificador que no se pueda interpretar como entero, como `abc`, devuelve HTTP `422`.
+
+Si falta configuración o falla la consulta en PostgreSQL, devuelve HTTP `503` con `{"detail":"No se ha podido consultar el espacio"}`.
+
 ### Crear un workspace
 
 Con la tabla preparada y la API en marcha, envía el nombre del nuevo espacio:
