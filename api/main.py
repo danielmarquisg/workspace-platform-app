@@ -66,6 +66,21 @@ def list_workspaces():
     return [{"id": workspace_id, "name": name} for workspace_id, name in rows]
 
 
+@app.get("/workspaces/{workspace_id}")
+def get_workspace(workspace_id: int):
+    with database_connection( "No se ha podido consultar el espacio") as connection:
+        # Filtramos por id con un parámetro SQL para consultar solo el espacio solicitado.
+        row = connection.execute(
+            "SELECT id, name FROM workspaces WHERE id = %s",
+            (workspace_id,),
+        ).fetchone()
+
+        if row is None:
+            raise HTTPException( status_code=404, detail="Espacio no encontrado")
+
+    return {"id": row[0], "name": row[1]}
+
+
 @app.post("/workspaces", status_code=201)
 def create_workspace(workspace: WorkspaceName):
     with database_connection( "No se ha podido crear el espacio") as connection:
