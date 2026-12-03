@@ -12,7 +12,7 @@ Arranca la web, la API y PostgreSQL con Docker Compose como se explica en «Arra
 
 Abre [la portada](http://127.0.0.1:8080/). Al cargar, `workspaces.js` consulta `GET /api/workspaces` y muestra las tarjetas con los nombres de PostgreSQL. La página distingue entre carga, lista vacía y error de conexión.
 
-Los ids `1`, `2` y `3` del SQL inicial conservan sus enlaces a Japan, Recetas y Personal Library. Los enlaces dependen del identificador, por lo que renombrar un espacio mantiene su página. Los demás espacios muestran «Contenido pendiente», sin enlace, hasta que tengan una página propia.
+Los ids `1`, `2` y `3` del SQL inicial conservan sus enlaces a Japan, Recetas y Personal Library. Los enlaces dependen del identificador, por lo que renombrar un espacio mantiene su página. Los demás espacios enlazan a una página de detalle compartida, `workspace.html?id=...`, que consulta su nombre en PostgreSQL mediante la API.
 
 La web utiliza la ruta relativa `/api/workspaces`. El navegador envía las peticiones al mismo origen que sirve la portada y Nginx las dirige al servicio `api:8000`, retirando el prefijo `/api/`. Por ejemplo, `/api/workspaces` llega a FastAPI como `/workspaces`. Al compartir origen, la web ya no necesita CORS ni una dirección de API fija en JavaScript.
 
@@ -31,6 +31,14 @@ El formulario envía el nombre como JSON mediante `POST /api/workspaces`. Rechaz
 Cada tarjeta permite editar su nombre con `PATCH /api/workspaces/{workspace_id}`. El formulario utiliza la misma validación de nombres que la creación y bloquea los controles mientras guarda para evitar que se solape con la creación o el borrado. Al terminar, actualiza esa tarjeta con el nombre confirmado por la API, manteniendo su identificador y su enlace. Cancelar vuelve a la tarjeta sin enviar cambios; al abrir de nuevo el formulario se recupera el nombre guardado. Los controles están fuera del enlace para que editar no abra la página del espacio.
 
 «Eliminar» abre una confirmación dentro de la página con el nombre guardado. «Cancelar» o la tecla `Esc` la cierran sin borrar. «Eliminar espacio» confirma la operación y envía `DELETE /api/workspaces/{workspace_id}`. El borrado elimina el registro de PostgreSQL y no se puede deshacer. La tarjeta se retira solo cuando la API responde con HTTP `204`; si falla, sigue visible y permite volver a intentarlo. Mientras se elimina, los controles quedan deshabilitados. Al borrar el último espacio, se muestra el aviso de lista vacía.
+
+### Abrir un workspace
+
+Crea un espacio y pulsa «Ver workspace» en su tarjeta. La página `workspace.html` lee el parámetro `id` de la URL y consulta `GET /api/workspaces/{workspace_id}`. Muestra el nombre guardado en la cabecera y en el título de la pestaña, y un aviso de que todavía no tiene contenido. «Volver» abre la portada.
+
+La página distingue entre carga, identificador inválido, espacio inexistente y error de conexión. Una URL sin id, o con un valor como `abc`, muestra el aviso de identificador inválido sin consultar la API. Si se elimina el espacio y se vuelve a abrir su URL, muestra «Espacio no encontrado».
+
+Para comprobar que el detalle utiliza los datos guardados, renombra el espacio en la portada y vuelve a abrirlo: debe mostrar el nombre actualizado. Si la API está detenida, muestra un error y permite volver a la portada o recargar tras recuperarla.
 
 ## Probar con Docker
 
