@@ -1,4 +1,4 @@
-const workspacesUrl    = "http://127.0.0.1:8000/workspaces";
+const workspacesUrl    = "/api/workspaces";
 const workspaceList    = document.getElementById("workspaces");
 const workspaceStatus  = document.getElementById("workspaces-status");
 const workspaceForm    = document.getElementById("workspace-form");

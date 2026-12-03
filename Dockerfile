@@ -7,4 +7,7 @@ COPY japan/ /usr/share/nginx/html/japan/
 COPY recetas/ /usr/share/nginx/html/recetas/
 COPY personal-library/ /usr/share/nginx/html/personal-library/
 
+# Nginx sirve la web y dirige las peticiones de /api/ al servicio de FastAPI.
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+
 # Heredamos el arranque de Nginx y el puerto 80 de la imagen oficial.
